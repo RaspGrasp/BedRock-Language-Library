@@ -1,0 +1,55 @@
+// ============================================================
+// BRX memory map for the ESP32-C3 (3 images: Kernel, System, Apps)
+// The ONLY place where the RAM layout is decided. The BASE / STACK / DATA roots of each image
+// (kernel_main.br, system/sys_main.br, apps/app_*.br) must match this table, build.sh checks it.
+//
+// Addresses are the DATA bus view of the SRAM (0x3FC80000 .. 0x3FCE0000).
+// Code that runs from RAM uses the same SRAM seen through the instruction bus: + 0x700000.
+//
+//   0x3FC80000  kernel DATA            32 KB   (framebuffer, tables)
+//   0x3FC88000  SHM                     4 KB   (mailbox, service tables, shared state)
+//   0x3FC89000  kernel stack block     32 KB   (STACK = +0x4000, return stack = +0x6000)
+//   0x3FC91000  KERNEL HEAP            20 KB   (malloc / free, owner tagged)
+//   0x3FC96000  flasher page            4 KB   (machine code trampoline + flasher, fixed)
+//   0x3FC97000  system DATA            32 KB
+//   0x3FC9F000  system stack block     32 KB   (hosted image: STACK = +0x4000)
+//   0x3FCA7000  app DATA               24 KB
+//   0x3FCAD000  app stack block        32 KB
+//   0x3FCB5000  system CODE           128 KB   (instruction alias 0x403B5000)
+//   0x3FCD5000  app CODE               44 KB   (instruction alias 0x403D5000)
+//   0x3FCE0000  end of SRAM
+//
+// In update mode only the kernel runs, so the staging buffer overlaps everything above 0x3FC97000.
+// ============================================================
+
+root RAM_END        = 0x3FCE0000;
+
+root K_DATA_ADDR    = 0x3FC80000;
+root K_STACK_ADDR   = 0x3FC8D000;
+root SHM_ADDR       = 0x3FC88000;
+root HEAP_BASE      = 0x3FC91000;
+root HEAP_END       = 0x3FC96000;
+root FLASHER_PAGE   = 0x3FC96000;
+
+root SYS_DATA_ADDR  = 0x3FC97000;
+root SYS_STACK_ADDR = 0x3FC9F000 + 0x4000;
+root SYS_CODE_ADDR  = 0x3FCB5000;
+root SYS_CODE_END   = 0x3FCD5000;
+
+root APP_DATA_ADDR  = 0x3FCA7000;
+root APP_STACK_ADDR = 0x3FCAD000 + 0x4000;
+root APP_CODE_ADDR  = 0x3FCD5000;
+root APP_CODE_END   = 0x3FCE0000;
+
+root CODE_ALIAS     = 0x700000;
+
+// flash layout (offsets, all below 0x200000 because the ROM refuses more)
+root FL_KERNEL      = 0x000000;       // 8 byte boot header + kernel binary
+root FL_KERNEL_MAX  = 0x020000;
+root FL_SYSTEM      = 0x020000;       // 64 byte image header + system binary
+root FL_SYSTEM_MAX  = 0x060000;
+root FL_APP0        = 0x080000;       // 4 app slots of 128 KB
+root FL_APP_STEP    = 0x020000;
+root FL_APP_SLOTS   = 4;
+root FL_TEST        = 0x1FE000;       // spare sector for the flasher self test
+root FL_SAVE        = 0x1FF000;       // not touched by the updater

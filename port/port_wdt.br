@@ -1,0 +1,45 @@
+// ============================================================
+// BRX Port - Disable ESP32-C3 watchdogs
+// ============================================================
+// Without this the chip resets during long init / desktop loops.
+// Same register sequence used on working BIC firmware.
+// ============================================================
+
+include "k_types.br";
+
+root RTC_WDTCONFIG0    = 0x60008090;
+root RTC_WDTFEED       = 0x600080A4;
+root RTC_WDTWPROTECT   = 0x600080A8;
+root RTC_SWD_CONF      = 0x600080AC;
+root RTC_SWD_WPROTECT  = 0x600080B0;
+root TIMG0_WDTCONFIG0  = 0x6001F048;
+root TIMG0_WDTFEED     = 0x6001F060;
+root TIMG0_WDTWPROTECT = 0x6001F064;
+root WDT_KEY           = 0x50D83AA1;
+root SWD_KEY           = 0x8F1D312A;
+
+fn port_wdt_disable_all() {
+    // RTC watchdog
+    poke(RTC_WDTWPROTECT, WDT_KEY);
+    poke(RTC_WDTFEED, 1);
+    poke(RTC_WDTCONFIG0, 0);
+
+    // Timer group 0 watchdog
+    poke(TIMG0_WDTWPROTECT, WDT_KEY);
+    poke(TIMG0_WDTFEED, 1);
+    poke(TIMG0_WDTCONFIG0, 0);
+
+    // Super watchdog
+    poke(RTC_SWD_WPROTECT, SWD_KEY);
+    poke(RTC_SWD_CONF, 0x60000000);
+
+    return OK;
+}
+
+// Optional: feed if any WDT is left enabled later
+fn port_wdt_feed() {
+    poke(RTC_WDTWPROTECT, WDT_KEY);
+    poke(RTC_WDTFEED, 1);
+    poke(TIMG0_WDTWPROTECT, WDT_KEY);
+    poke(TIMG0_WDTFEED, 1);
+}

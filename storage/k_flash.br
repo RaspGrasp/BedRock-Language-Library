@@ -1,0 +1,70 @@
+// Flash access through the ROM routines of the ESP32-C3.
+//
+// Two things make this different from a normal function call:
+//  1. The ROM routines use the standard RISC-V calling convention, BedRock does not. A 17 word
+//     trampoline (machine code) is written to RAM at TR_DATA. It loads the arguments from a mailbox,
+//     calls the ROM routine and stores the result in the mailbox.
+//  2. During an erase or write the flash chip is busy and the program itself runs from flash. The
+//     trampoline therefore runs from RAM. The same RAM is seen at TR_DATA by the data bus and at
+//     TR_CODE by the instruction bus (the two windows are 0x700000 apart on this chip).
+//
+// ROM addresses are from esp-idf, components/esp_rom/esp32c3/ld/esp32c3.rom.ld.
+
+root TR_DATA   = 0x3FC96200;
+root TR_CODE   = 0x40396200;
+root TR_MAIL   = 0x3FC96280;     // function, 4 arguments, result
+
+root ROM_ERASE_SECTOR = 0x40000128;
+root ROM_WRITE        = 0x4000012C;
+root ROM_READ         = 0x40000130;
+root ROM_UNLOCK       = 0x40000140;
+
+root FLASH_SECTOR = 4096;
+// the ROM refuses flash offsets from 0x200000 up (measured on the board), everything stays below
+
+let tramp = [
+    0x0000100F, 0xFF010113, 0x00112623, 0x3FC962B7, 0x28028293, 0x0042A503, 0x0082A583, 0x00C2A603,
+    0x0102A683, 0x0002A303, 0x000300E7, 0x3FC962B7, 0x28028293, 0x00A2AA23, 0x00C12083, 0x01010113,
+    0x00008067
+];
+let tramp_ready = 0;
+
+fn tramp_install() {
+    let i = 0;
+    while (i < 17) {
+        poke(TR_DATA + i * 4, tramp[i]);
+        i = i + 1;
+    }
+    tramp_ready = 1;
+}
+
+// calls a ROM routine with up to three arguments and returns its result (0 means OK for the flash routines)
+fn rom_call(f, a, b, c) {
+    if (tramp_ready == 0) { tramp_install(); }
+    poke(TR_MAIL, f);
+    poke(TR_MAIL + 4, a);
+    poke(TR_MAIL + 8, b);
+    poke(TR_MAIL + 12, c);
+    poke(TR_MAIL + 16, 0);
+    poke(TR_MAIL + 20, 0xFFFFFFFF);
+    call(TR_CODE);
+    return peek(TR_MAIL + 20);
+}
+
+// all four work on flash offsets, not on the 0x3C000000 / 0x42000000 windows
+fn flash_read(offset, to, len) {
+    return rom_call(ROM_READ, offset, to, len);
+}
+
+fn flash_unlock() {
+    return rom_call(ROM_UNLOCK, 0, 0, 0);
+}
+
+fn flash_erase_sector(offset) {
+    return rom_call(ROM_ERASE_SECTOR, offset / FLASH_SECTOR, 0, 0);
+}
+
+// len must be a multiple of 4 and from must be word aligned; the sector has to be erased first
+fn flash_write(offset, from, len) {
+    return rom_call(ROM_WRITE, offset, from, len);
+}

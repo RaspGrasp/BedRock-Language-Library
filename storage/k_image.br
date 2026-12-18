@@ -1,0 +1,117 @@
+// ============================================================
+// Kernel: System and App images in flash
+// An image is a 64 byte header and the payload (the compiled binary). Loading means: read the header with
+// the ROM flash routine, check it, copy the payload to its load address in RAM, check the CRC32.
+// Nothing is run from here, the caller starts the entry address.
+// ============================================================
+
+include "memmap_esp32c3.br";
+include "brx_abi.br";
+include "k_usb.br";
+include "k_flash.br";
+
+root CRC_TAB = 0x3FC87000;       // 256 words at the top of the kernel data page
+
+let k_hdr = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+let crc_ready = 0;
+let img_err = 0;
+
+fn byte_at(a) {
+    return (peek(a - (a & 3)) >> ((a & 3) * 8)) & 255;
+}
+
+fn crc_init() {
+    let n = 0;
+    while (n < 256) {
+        let c = n;
+        let k = 0;
+        while (k < 8) {
+            if ((c & 1) != 0) { c = (c >> 1) ^ 0xEDB88320; } else { c = c >> 1; }
+            k = k + 1;
+        }
+        poke(CRC_TAB + n * 4, c);
+        n = n + 1;
+    }
+    crc_ready = 1;
+}
+
+// CRC32 (zip / gzip) of n bytes of RAM
+fn crc32(a, n) {
+    if (crc_ready == 0) { crc_init(); }
+    let c = 0xFFFFFFFF;
+    let i = 0;
+    while (i < n) {
+        c = peek(CRC_TAB + ((c ^ byte_at(a + i)) & 255) * 4) ^ (c >> 8);
+        i = i + 1;
+    }
+    return c ^ 0xFFFFFFFF;
+}
+
+fn img_slot_off(slot) {
+    return FL_APP0 + slot * FL_APP_STEP;
+}
+
+fn img_region_max(kind) {
+    if (kind == 0) { return FL_SYSTEM_MAX - FL_SYSTEM; }
+    return FL_APP_STEP;
+}
+
+// header at address h (RAM), kind 0 = system, 1 = app.  returns 0 when it is a usable header, else an error code
+//  1 magic, 2 abi version, 3 header check, 4 load address, 5 size, 6 entry
+fn img_check_header(h, kind) {
+    let magic = IMG_MAGIC_SYS;
+    if (kind == 1) { magic = IMG_MAGIC_APP; }
+    if (peek(h) != magic) { return 1; }
+    if (peek(h + 4) != ABI_VER) { return 2; }
+    let x = IMG_CHECK_XOR;
+    let i = 0;
+    while (i < 7) {
+        x = x ^ peek(h + i * 4);
+        i = i + 1;
+    }
+    if (x != peek(h + 28)) { return 3; }
+    let lo = SYS_CODE_ADDR;
+    let hi = SYS_CODE_END;
+    if (kind == 1) { lo = APP_CODE_ADDR; hi = APP_CODE_END; }
+    let at = peek(h + 8);
+    let size = peek(h + 12);
+    if (at != lo) { return 4; }
+    if (size < 16) { return 5; }
+    if (size > (hi - lo)) { return 5; }
+    if (size > (img_region_max(kind) - 64)) { return 5; }
+    if (peek(h + 20) != (at + CODE_ALIAS)) { return 6; }
+    return 0;
+}
+
+// reads the header of the image at flash offset `off`, 0 when good
+fn img_read_header(off, kind) {
+    let r = flash_read(off, &k_hdr, 64);
+    if (r != 0) { return 7; }
+    return img_check_header(&k_hdr, kind);
+}
+
+// header only: is there a usable image?  returns 0 when yes
+fn img_probe(off, kind) {
+    return img_read_header(off, kind);
+}
+
+// loads the image at `off` to its load address and checks the payload CRC. returns the entry address or 0
+fn img_load(off, kind) {
+    img_err = img_read_header(off, kind);
+    if (img_err != 0) { return 0; }
+    let at = peek(&k_hdr + 8);
+    let size = peek(&k_hdr + 12);
+    let want = peek(&k_hdr + 16);
+    let entry = peek(&k_hdr + 20);
+    let words = (size + 3) / 4;
+    // the ROM read is done in pieces so a failure shows where
+    let r = flash_read(off + 64, at, words * 4);
+    if (r != 0) { img_err = 8; return 0; }
+    if (crc32(at, size) != want) { img_err = 9; return 0; }
+    img_err = 0;
+    return entry;
+}
+
+fn img_hdr_word(i) {
+    return peek(&k_hdr + i * 4);
+}

@@ -1,0 +1,53 @@
+// ============================================================
+// BRX Services - Common types & service IDs
+// ============================================================
+// Every system service has a stable ID. User code and other
+// services talk to them through these IDs + a simple message
+// layout. This is the base layer any higher system builds on.
+// ============================================================
+
+include "k_types.br";
+
+// ---- Well-known service IDs ----
+root SVC_KERNEL   = 0;   // internal
+root SVC_CONSOLE  = 1;
+root SVC_MEMORY   = 2;
+root SVC_TIMER    = 3;
+root SVC_TASK     = 4;
+root SVC_IPC      = 5;
+root SVC_MAX      = 8;
+
+// ---- Standard message opcodes (per service) ----
+// Console
+root CON_WRITE    = 1;
+root CON_WRITE_LN = 2;
+root CON_READ     = 3;   // future
+
+// Memory
+root MEM_ALLOC    = 1;
+root MEM_FREE     = 2;
+root MEM_INFO     = 3;
+
+// Timer
+root TIM_MS       = 1;
+root TIM_DELAY    = 2;
+root TIM_TICKS    = 3;
+
+// Task
+root TASK_YIELD   = 1;
+root TASK_CREATE  = 2;
+root TASK_EXIT    = 3;
+root TASK_ID      = 4;
+
+// ---- Simple message buffer (fixed layout) ----
+// word0: opcode
+// word1: arg0
+// word2: arg1
+// word3: arg2
+// word4: status / return
+root MSG_WORDS = 8;
+
+root MSG_OK    = 0;
+root MSG_ERR   = -1;
+root MSG_NOSVC = -2;
+root MSG_INVAL = -3;

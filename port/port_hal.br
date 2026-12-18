@@ -1,0 +1,28 @@
+// ============================================================
+// BRX Port - HAL init (mirror BIC hal_init)
+// ============================================================
+
+include "k_types.br";
+include "port_wdt.br";
+include "port_gpio.br";
+include "port_uart.br";
+
+root SYST_CONF = 0x60023000;
+
+fn port_hal_init() {
+    port_wdt_disable_all();
+
+    // LED + buzzer like BIC (safe even if unused)
+    pin_output(8);
+    pin_output(5);
+    pin_high(8);   // LED off (active low)
+    pin_low(5);    // buzz off
+
+    port_buttons_init();
+    port_uart_init();     // HC-12 radio on UART0
+
+    // enable system timer units (required for time + debounce)
+    poke(SYST_CONF, peek(SYST_CONF) | 0xC0000000);
+
+    return OK;
+}

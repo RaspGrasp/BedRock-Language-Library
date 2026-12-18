@@ -1,0 +1,173 @@
+// ============================================================
+// BRX Kernel - Scheduler (final foundation version)
+// ============================================================
+
+include "k_types.br";
+include "k_mem.br";
+include "memmap_esp32c3.br";
+include "port_timer.br";
+include "port_cpu.br";
+
+root MAX_T = 4;
+root DEFAULT_SLICE = 5;
+
+let t_state = [0, 0, 0, 0];
+let t_prio  = [0, 0, 0, 0];
+let t_slice = [0, 0, 0, 0];
+
+// Dedicated stacks (1KB each, grow down)
+let stack0 = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+let stack1 = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+              0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+// Context buffers (24 words) — names fixed for save_ctx/restore_ctx
+let ctx0 = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+let ctx1 = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+let ctx2 = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+let ctx3 = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+let current_id = -1;
+let sched_need = 0;
+
+fn sched_init() {
+    let i = 0;
+    while (i < MAX_T) {
+        t_state[i] = THREAD_FREE;
+        t_prio[i]  = PRIO_IDLE;
+        t_slice[i] = 0;
+        i = i + 1;
+    }
+    current_id = -1;
+    sched_need = 0;
+    port_timer_init();
+    return OK;
+}
+
+fn sched_pick() {
+    let best = -1;
+    let best_prio = 255;
+    let i = 0;
+    while (i < MAX_T) {
+        if (t_state[i] == THREAD_READY) {
+            if (t_prio[i] < best_prio) {
+                best_prio = t_prio[i];
+                best = i;
+            }
+        }
+        i = i + 1;
+    }
+    return best;
+}
+
+fn stack_top_for(id) {
+    // 256 words; use last word address as top (stack grows down)
+    if (id == 0) { return &stack0 + 1020; }
+    if (id == 1) { return &stack1 + 1020; }
+    return &stack0 + 1020;
+}
+
+fn ctx_addr_for(id) {
+    if (id == 0) { return &ctx0; }
+    if (id == 1) { return &ctx1; }
+    if (id == 2) { return &ctx2; }
+    return &ctx3;
+}
+
+// Create a thread. entry = function address.
+// Returns thread id or negative error.
+fn sched_create(entry, prio) {
+    let id = 0;
+    while (id < MAX_T) {
+        if (t_state[id] == THREAD_FREE) {
+            let ctx = ctx_addr_for(id);
+            let top = stack_top_for(id);
+            port_context_init(ctx, entry, top);
+            t_state[id] = THREAD_READY;
+            t_prio[id]  = prio;
+            t_slice[id] = DEFAULT_SLICE;
+            return id;
+        }
+        id = id + 1;
+    }
+    return ERR_FULL;
+}
+
+fn save_current() {
+    if (current_id == 0) { save_ctx ctx0; }
+    if (current_id == 1) { save_ctx ctx1; }
+    if (current_id == 2) { save_ctx ctx2; }
+    if (current_id == 3) { save_ctx ctx3; }
+}
+
+fn restore_id(id) {
+    if (id == 0) { restore_ctx ctx0; }
+    if (id == 1) { restore_ctx ctx1; }
+    if (id == 2) { restore_ctx ctx2; }
+    if (id == 3) { restore_ctx ctx3; }
+}
+
+fn sched_switch_to(next_id) {
+    let prev = current_id;
+    if (prev >= 0) {
+        t_state[prev] = THREAD_READY;
+        save_current();
+    }
+    current_id = next_id;
+    t_state[next_id] = THREAD_RUNNING;
+    restore_id(next_id);
+}
+
+fn sched_reschedule() {
+    let next = sched_pick();
+    if (next < 0) { return; }
+    if (next == current_id) { return; }
+    sched_switch_to(next);
+}
+
+fn sched_tick() {
+    if (current_id < 0) { return; }
+    if (t_slice[current_id] > 0) {
+        t_slice[current_id] = t_slice[current_id] - 1;
+    }
+    if (t_slice[current_id] == 0) {
+        t_slice[current_id] = DEFAULT_SLICE;
+        sched_need = 1;
+    }
+    if (sched_need != 0) {
+        sched_need = 0;
+        sched_reschedule();
+    }
+}
+
+fn sched_poll() {
+    if (port_timer_poll() != 0) {
+        sched_tick();
+    }
+}
+
+fn sched_yield() {
+    if (current_id >= 0) {
+        t_slice[current_id] = DEFAULT_SLICE;
+    }
+    sched_reschedule();
+}
+
+// Start the first thread (no previous context)
+fn sched_start(id) {
+    current_id = id;
+    t_state[id] = THREAD_RUNNING;
+    restore_id(id);
+}

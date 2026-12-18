@@ -1,0 +1,110 @@
+// ============================================================
+// Passive buzzer GPIO5
+// ============================================================
+
+include "k_types.br";
+include "port_gpio.br";
+
+root BUZZ_PIN = 5;
+
+fn buzz_init() {
+    pin_output(BUZZ_PIN);
+    pin_low(BUZZ_PIN);
+}
+
+fn buzz_spin(n) {
+    let k = 0;
+    while (k < n) { k = k + 1; }
+}
+
+fn buzz_note(period_loops, count) {
+    let i = 0;
+    while (i < count) {
+        pin_high(BUZZ_PIN);
+        buzz_spin(period_loops);
+        pin_low(BUZZ_PIN);
+        buzz_spin(period_loops);
+        i = i + 1;
+    }
+    pin_low(BUZZ_PIN);
+}
+
+fn buzz_gap(n) {
+    pin_low(BUZZ_PIN);
+    buzz_spin(n);
+}
+
+// Original shorter boot jingle (restored)
+fn buzz_boot_chime() {
+    buzz_note(120, 180);
+    buzz_gap(30000);
+    buzz_note(140, 180);
+    buzz_gap(30000);
+    buzz_note(200, 220);
+    buzz_gap(30000);
+    buzz_note(180, 220);
+    buzz_gap(50000);
+    buzz_note(150, 200);
+    buzz_gap(30000);
+    buzz_note(170, 200);
+    buzz_gap(30000);
+    buzz_note(250, 240);
+    buzz_gap(30000);
+    buzz_note(220, 320);
+    pin_low(BUZZ_PIN);
+}
+
+// Soft radar ping (sweep-ish blip)
+fn buzz_radar_ping() {
+    buzz_note(280, 40);
+    buzz_gap(8000);
+    buzz_note(220, 55);
+    buzz_gap(8000);
+    buzz_note(180, 70);
+    pin_low(BUZZ_PIN);
+}
+
+// ---- UI sounds (same note values as the sounds already used on the board) ----
+
+// new message: two rising notes, then a short high one
+fn buzz_notify() {
+    buzz_note(180, 110);
+    buzz_gap(15000);
+    buzz_note(130, 150);
+    buzz_gap(15000);
+    buzz_note(95, 200);
+    pin_low(BUZZ_PIN);
+}
+
+// link established
+fn buzz_connected() {
+    buzz_note(150, 100);
+    buzz_gap(20000);
+    buzz_note(110, 140);
+    pin_low(BUZZ_PIN);
+}
+
+// link lost: falling pair
+fn buzz_lost() {
+    buzz_note(110, 140);
+    buzz_gap(20000);
+    buzz_note(200, 160);
+    pin_low(BUZZ_PIN);
+}
+
+// rejected input
+fn buzz_error() {
+    buzz_note(260, 90);
+    pin_low(BUZZ_PIN);
+}
+
+// SOS received: three long beeps
+fn buzz_alarm() {
+    let k = 0;
+    while (k < 3) {
+        buzz_note(120, 260);
+        buzz_gap(40000);
+        k = k + 1;
+    }
+    pin_low(BUZZ_PIN);
+}

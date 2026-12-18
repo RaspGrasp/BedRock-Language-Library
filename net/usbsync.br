@@ -1,0 +1,24 @@
+// the PC tool sends BRXUPD on the USB serial port: a running system uses it to restart into update mode
+root USB_EP1  = 0x60043000;
+root USB_CONF = 0x60043004;
+
+let usb_sync_pos = 0;
+let s_sync = "BRXUPD";
+
+fn usb_sync_seen() {
+    let hit = 0;
+    let n = 0;
+    while ((peek(USB_CONF) & 4) != 0) {
+        let c = peek(USB_EP1) & 255;
+        if (c == str_at(&s_sync, usb_sync_pos)) {
+            usb_sync_pos = usb_sync_pos + 1;
+            if (usb_sync_pos == 6) { usb_sync_pos = 0; hit = 1; }
+        } else {
+            usb_sync_pos = 0;
+            if (c == 66) { usb_sync_pos = 1; }
+        }
+        n = n + 1;
+        if (n > 64) { break; }
+    }
+    return hit;
+}

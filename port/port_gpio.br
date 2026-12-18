@@ -1,0 +1,45 @@
+// ============================================================
+// BRX Port - GPIO (matched to working BIC br3_hal.br)
+// ============================================================
+
+include "k_types.br";
+
+root GPIO_OUT_W1TS    = 0x60004008;
+root GPIO_OUT_W1TC    = 0x6000400C;
+root GPIO_ENABLE_W1TS = 0x60004024;
+root GPIO_ENABLE_W1TC = 0x60004028;
+root GPIO_IN          = 0x6000403C;
+root IO_MUX_BASE      = 0x60009004;
+
+root BTN_CLR   = 1;
+root BTN_SEND  = 3;
+root BTN_SOS   = 4;
+root BTN_WRITE = 9;
+
+// Exactly as BIC — only IO_MUX pull-up + input enable
+fn pin_input_pullup(n) {
+    poke(IO_MUX_BASE + n * 4, 0x1300);
+}
+
+fn pin_output(n) {
+    poke(IO_MUX_BASE + n * 4, 0x1000);
+    poke(GPIO_ENABLE_W1TS, 1 << n);
+}
+
+fn pin_high(n) { poke(GPIO_OUT_W1TS, 1 << n); }
+fn pin_low(n)  { poke(GPIO_OUT_W1TC, 1 << n); }
+
+// pressed to GND → bit is 0 → return 1
+fn pin_pressed(n) {
+    let v = peek(GPIO_IN) & (1 << n);
+    if (v == 0) { return 1; }
+    return 0;
+}
+
+fn port_buttons_init() {
+    pin_input_pullup(9);  // WRITE
+    pin_input_pullup(1);  // CLR
+    pin_input_pullup(3);  // SEND
+    pin_input_pullup(4);  // SOS
+    return OK;
+}

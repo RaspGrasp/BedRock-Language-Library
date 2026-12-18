@@ -1,0 +1,206 @@
+// ============================================================
+// BRX Net - link layer for the HC-12 radio (port of BIC bic_protocol.br)
+// Frame: [0xA5][type][seq][len][payload][crc low][crc high]
+// CRC16-CCITT (poly 0x1021, start 0xFFFF) over type, seq, len and payload.
+// An ACK means "delivered to the application": frames other than HELLO are
+// not acknowledged while the link is down, so the sender sees the failure.
+// ============================================================
+
+include "k_types.br";
+include "port_uart.br";
+include "port_timer.br";
+
+root NL_SOF        = 0xA5;
+root NL_ACK_MS     = 300;
+root NL_MAX_TRIES  = 5;
+root NL_MAX_PAYLOAD = 48;
+root NL_RX_GAP_MS  = 60;
+
+root NT_HELLO = 1;
+root NT_MSG   = 2;
+root NT_ACK   = 3;
+root NT_SOS   = 4;
+root NT_PING  = 5;
+
+let nl_tx = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+];
+let nl_rx = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+];
+
+let nl_linked = 0;       // set by net_bic.br after a verified HELLO
+let nl_tx_seq = 0;
+
+// receive state: 0 SOF, 1 type, 2 seq, 3 len, 4 payload, 5 crc low, 6 crc high
+let nl_state = 0;
+let nl_rx_type = 0;
+let nl_rx_seq = 0;
+let nl_rx_len = 0;
+let nl_rx_pos = 0;
+let nl_rx_crc = 0;
+let nl_rx_crc_lo = 0;
+let nl_rx_last = 0;
+
+let nl_msg_ready = 0;
+let nl_msg_type = 0;
+let nl_msg_len = 0;
+let nl_last_seq = 256;
+
+let nl_stat_sent = 0;
+let nl_stat_retries = 0;
+let nl_stat_crc = 0;
+
+fn nl_crc16(crc, b) {
+    let c = crc ^ (b << 8);
+    let i = 0;
+    while (i < 8) {
+        if ((c & 0x8000) != 0) {
+            c = ((c << 1) ^ 0x1021) & 0xFFFF;
+        } else {
+            c = (c << 1) & 0xFFFF;
+        }
+        i = i + 1;
+    }
+    return c;
+}
+
+// sends one frame, the payload is nl_tx[0 .. len-1]
+fn nl_send_frame(type, seq, len) {
+    let c = 0xFFFF;
+    port_uart_tx(NL_SOF);
+    port_uart_tx(type);
+    c = nl_crc16(c, type);
+    port_uart_tx(seq);
+    c = nl_crc16(c, seq);
+    port_uart_tx(len);
+    c = nl_crc16(c, len);
+    let i = 0;
+    while (i < len) {
+        let b = nl_tx[i] & 0xFF;
+        port_uart_tx(b);
+        c = nl_crc16(c, b);
+        i = i + 1;
+    }
+    port_uart_tx(c & 0xFF);
+    port_uart_tx((c >> 8) & 0xFF);
+    return 0;
+}
+
+// feeds one received byte, returns 1 when a whole frame with a good CRC is in nl_rx*
+// a frame whose bytes stop for NL_RX_GAP_MS is dropped
+fn nl_rx_feed(b) {
+    let now = port_millis();
+    if (nl_state != 0) {
+        if ((now - nl_rx_last) > NL_RX_GAP_MS) { nl_state = 0; }
+    }
+    nl_rx_last = now;
+
+    if (nl_state == 0) {
+        if (b == NL_SOF) {
+            nl_state = 1;
+            nl_rx_crc = 0xFFFF;
+        }
+        return 0;
+    }
+    if (nl_state == 1) {
+        nl_rx_type = b;
+        nl_rx_crc = nl_crc16(nl_rx_crc, b);
+        nl_state = 2;
+        return 0;
+    }
+    if (nl_state == 2) {
+        nl_rx_seq = b;
+        nl_rx_crc = nl_crc16(nl_rx_crc, b);
+        nl_state = 3;
+        return 0;
+    }
+    if (nl_state == 3) {
+        if (b > NL_MAX_PAYLOAD) {
+            nl_state = 0;
+            return 0;
+        }
+        nl_rx_len = b;
+        nl_rx_crc = nl_crc16(nl_rx_crc, b);
+        nl_rx_pos = 0;
+        if (b == 0) { nl_state = 5; } else { nl_state = 4; }
+        return 0;
+    }
+    if (nl_state == 4) {
+        nl_rx[nl_rx_pos] = b;
+        nl_rx_crc = nl_crc16(nl_rx_crc, b);
+        nl_rx_pos = nl_rx_pos + 1;
+        if (nl_rx_pos == nl_rx_len) { nl_state = 5; }
+        return 0;
+    }
+    if (nl_state == 5) {
+        nl_rx_crc_lo = b;
+        nl_state = 6;
+        return 0;
+    }
+    nl_state = 0;
+    if ((nl_rx_crc_lo | (b << 8)) == nl_rx_crc) { return 1; }
+    nl_stat_crc = nl_stat_crc + 1;
+    return 0;
+}
+
+// acknowledges a good frame and hands it to the application unless it is a repeat
+// HELLO is always taken; everything else needs an established link
+fn nl_accept_frame() {
+    if (nl_rx_type != NT_HELLO) {
+        if (nl_linked == 0) { return 0; }
+    }
+    nl_send_frame(NT_ACK, nl_rx_seq, 0);
+    if (nl_rx_type == NT_HELLO) { nl_last_seq = 256; }
+    if (nl_rx_seq != nl_last_seq) {
+        nl_last_seq = nl_rx_seq;
+        nl_msg_type = nl_rx_type;
+        nl_msg_len = nl_rx_len;
+        nl_msg_ready = 1;
+        return 1;
+    }
+    return 0;
+}
+
+// sends nl_tx as a frame and waits for its ACK, up to max_tries times
+// returns 1 only when the matching ACK came back
+fn nl_send_n(type, len, max_tries) {
+    nl_tx_seq = (nl_tx_seq + 1) & 0xFF;
+    let seq = nl_tx_seq;
+    let tries = 0;
+    while (tries < max_tries) {
+        nl_send_frame(type, seq, len);
+        nl_stat_sent = nl_stat_sent + 1;
+        let t0 = port_millis();
+        while ((port_millis() - t0) <= NL_ACK_MS) {
+            if (port_uart_rx_ready() != 0) {
+                let r = nl_rx_feed(port_uart_rx());
+                if (r == 1) {
+                    if (nl_rx_type == NT_ACK) {
+                        if (nl_rx_seq == seq) { return 1; }
+                    } else {
+                        nl_accept_frame();
+                    }
+                }
+            }
+        }
+        tries = tries + 1;
+        nl_stat_retries = nl_stat_retries + 1;
+    }
+    return 0;
+}
+
+fn nl_put_word(at, v) {
+    nl_tx[at]     = v & 255;
+    nl_tx[at + 1] = (v >> 8) & 255;
+    nl_tx[at + 2] = (v >> 16) & 255;
+    nl_tx[at + 3] = (v >> 24) & 255;
+}
+
+fn nl_rx_word(at) {
+    return (nl_rx[at] & 255) | ((nl_rx[at + 1] & 255) << 8) | ((nl_rx[at + 2] & 255) << 16) | ((nl_rx[at + 3] & 255) << 24);
+}

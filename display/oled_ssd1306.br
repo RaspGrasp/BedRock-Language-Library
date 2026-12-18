@@ -1,0 +1,213 @@
+// ============================================================
+// BRX Driver - SSD1306 0.96" 128x64 OLED
+// Bit-banged I2C: SDA=GPIO10, SCL=GPIO7, addr 0x3C
+// ============================================================
+
+include "k_types.br";
+
+root OLED_SDA_M = 0x400;     // GPIO10
+root OLED_SCL_M = 0x80;      // GPIO7
+root OLED_ADDR  = 0x78;      // 0x3C << 1
+root OLED_DLY   = 2;
+root OLED_W     = 128;
+root OLED_H     = 64;
+root OLED_PAGES = 8;
+
+// Full framebuffer: 8 pages * 128 columns
+let fb = [
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+];
+
+root GPIO_ENABLE_W1TS = 0x60004024;
+root GPIO_ENABLE_W1TC = 0x60004028;
+root IO_MUX_BASE      = 0x60009004;
+
+fn oled_dly() {
+    let k = 0;
+    while (k < OLED_DLY) { k = k + 1; }
+}
+
+fn sda_hi() { poke(GPIO_ENABLE_W1TC, OLED_SDA_M); }
+fn sda_lo() { poke(GPIO_ENABLE_W1TS, OLED_SDA_M); }
+fn scl_hi() { poke(GPIO_ENABLE_W1TC, OLED_SCL_M); }
+fn scl_lo() { poke(GPIO_ENABLE_W1TS, OLED_SCL_M); }
+
+fn i2c_start() {
+    sda_hi(); scl_hi(); oled_dly();
+    sda_lo(); oled_dly();
+    scl_lo();
+}
+
+fn i2c_stop() {
+    sda_lo(); oled_dly();
+    scl_hi(); oled_dly();
+    sda_hi(); oled_dly();
+}
+
+fn i2c_byte(b) {
+    let m = 128;
+    while (m > 0) {
+        if ((b & m) != 0) { sda_hi(); } else { sda_lo(); }
+        scl_hi(); oled_dly(); scl_lo();
+        m = m >> 1;
+    }
+    sda_hi();
+    scl_hi(); oled_dly(); scl_lo();
+}
+
+fn oled_cmd(c) {
+    i2c_start(); i2c_byte(OLED_ADDR); i2c_byte(0x00); i2c_byte(c); i2c_stop();
+}
+
+fn oled_cmd2(c, d) {
+    i2c_start(); i2c_byte(OLED_ADDR); i2c_byte(0x00); i2c_byte(c); i2c_byte(d); i2c_stop();
+}
+
+fn oled_init() {
+    // open-drain style: enable as output low when driven
+    poke(IO_MUX_BASE + 10 * 4, 0x1000);
+    poke(IO_MUX_BASE + 7 * 4, 0x1000);
+    sda_hi(); scl_hi();
+
+    oled_cmd(0xAE);             // display off
+    oled_cmd2(0xD5, 0x80);      // clock
+    oled_cmd2(0xA8, 0x3F);      // multiplex 64
+    oled_cmd2(0xD3, 0x00);      // offset
+    oled_cmd(0x40);             // start line
+    oled_cmd2(0x8D, 0x14);      // charge pump
+    oled_cmd(0x20); oled_cmd(0x00); // horizontal addressing
+    oled_cmd(0xA1);             // segment remap
+    oled_cmd(0xC8);             // com scan dec
+    oled_cmd2(0xDA, 0x12);
+    oled_cmd2(0x81, 0xCF);      // contrast
+    oled_cmd2(0xD9, 0xF1);
+    oled_cmd2(0xDB, 0x40);
+    oled_cmd(0xA4);
+    oled_cmd(0xA6);
+    oled_cmd(0xAF);             // display on
+    oled_clear();
+    oled_flush();
+    return OK;
+}
+
+fn oled_clear() {
+    let i = 0;
+    while (i < 1024) {
+        fb[i] = 0;
+        i = i + 1;
+    }
+}
+
+fn oled_set_pixel(x, y, on) {
+    if (x < 0) { return; }
+    if (x >= 128) { return; }
+    if (y < 0) { return; }
+    if (y >= 64) { return; }
+    let page = y >> 3;
+    let bit = y & 7;
+    let idx = page * 128 + x;
+    if (on != 0) {
+        fb[idx] = fb[idx] | (1 << bit);
+    } else {
+        fb[idx] = fb[idx] & (0xFF - (1 << bit));
+    }
+}
+
+fn oled_fill_rect(x, y, w, h, on) {
+    let yy = y;
+    while (yy < (y + h)) {
+        let xx = x;
+        while (xx < (x + w)) {
+            oled_set_pixel(xx, yy, on);
+            xx = xx + 1;
+        }
+        yy = yy + 1;
+    }
+}
+
+fn oled_draw_rect(x, y, w, h, on) {
+    let i = 0;
+    while (i < w) {
+        oled_set_pixel(x + i, y, on);
+        oled_set_pixel(x + i, y + h - 1, on);
+        i = i + 1;
+    }
+    i = 0;
+    while (i < h) {
+        oled_set_pixel(x, y + i, on);
+        oled_set_pixel(x + w - 1, y + i, on);
+        i = i + 1;
+    }
+}
+
+fn oled_flush() {
+    oled_cmd(0x21); oled_cmd(0); oled_cmd(127);  // column range
+    oled_cmd(0x22); oled_cmd(0); oled_cmd(7);    // page range
+    i2c_start();
+    i2c_byte(OLED_ADDR);
+    i2c_byte(0x40);   // data
+    let i = 0;
+    while (i < 1024) {
+        i2c_byte(fb[i] & 255);
+        i = i + 1;
+    }
+    i2c_stop();
+}
+
+// rounded rectangle, r = 2 or 3. fill=1 solid, fill=0 outline
+fn rr_inset(row, r) {
+    if (row >= r) { return 0; }
+    if (r == 2) { return 2 - row; }
+    return 3 - row;
+}
+
+fn oled_rrect(x, y, w, h, r, on, fill) {
+    let row = 0;
+    while (row < h) {
+        let top = row;
+        if ((h - 1 - row) < top) { top = h - 1 - row; }
+        let ins = rr_inset(top, r);
+        if (fill != 0) {
+            oled_fill_rect(x + ins, y + row, w - ins * 2, 1, on);
+        } else {
+            if (top == 0) {
+                oled_fill_rect(x + ins, y + row, w - ins * 2, 1, on);
+            } else {
+                oled_set_pixel(x + ins, y + row, on);
+                oled_set_pixel(x + w - 1 - ins, y + row, on);
+            }
+        }
+        row = row + 1;
+    }
+}

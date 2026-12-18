@@ -1,0 +1,65 @@
+// ============================================================
+// BRX Port - ESP32-C3 CPU + Context
+// ============================================================
+// Matches the exact save_ctx / restore_ctx layout emitted by
+// the BedRock RISC-V backend:
+//
+//   words  0..18  : PHYS_REGS (x8,x9,x11..x27)
+//   word  19      : ra  (x1)
+//   word  20      : sp  (x2)
+//   word  21      : gp  (x3)
+//   word  22      : resume PC
+//
+// Total used: 23 words. Buffers should be at least 24 words.
+// ============================================================
+
+include "memmap_esp32c3.br";
+include "k_types.br";
+
+root CTX_WORDS     = 24;
+root CTX_RA        = 19;
+root CTX_SP        = 20;
+root CTX_GP        = 21;
+root CTX_RESUME    = 22;
+
+fn port_irq_disable() {
+    asm("csrci mstatus, 8");
+}
+
+fn port_irq_enable() {
+    asm("csrsi mstatus, 8");
+}
+
+fn port_wfi() {
+    asm("wfi");
+}
+
+fn port_mret() {
+    asm("mret");
+}
+
+// Build an initial context so restore_ctx jumps to `entry`.
+// ctx_base  = address of a 24-word buffer
+// entry     = function address to start at
+// stack_top = absolute top of the thread stack (grows down)
+//
+// Note: a0 is not part of the saved PHYS_REGS set in the current
+// compiler, so arguments should be passed via globals for now.
+fn port_context_init(ctx_base, entry, stack_top) {
+    let i = 0;
+    while (i < CTX_WORDS) {
+        poke(ctx_base + (i * 4), 0);
+        i = i + 1;
+    }
+    poke(ctx_base + (CTX_RA * 4), entry);
+    poke(ctx_base + (CTX_SP * 4), stack_top);
+    poke(ctx_base + (CTX_GP * 4), 0);
+    poke(ctx_base + (CTX_RESUME * 4), entry);
+    return OK;
+}
+
+fn port_idle() {
+    loop {
+        port_wfi();
+    }
+}

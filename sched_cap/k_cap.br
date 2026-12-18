@@ -1,0 +1,51 @@
+// ============================================================
+// BRX Kernel - Capability System (flat, no struct syntax issues)
+// ============================================================
+
+include "k_types.br";
+include "memmap_esp32c3.br";
+
+// Parallel arrays instead of struct Cap { ... }
+let cap_type_t  = [0, 0, 0, 0, 0, 0, 0, 0];
+let cap_rights  = [0, 0, 0, 0, 0, 0, 0, 0];
+let cap_object  = [0, 0, 0, 0, 0, 0, 0, 0];
+let cap_badge   = [0, 0, 0, 0, 0, 0, 0, 0];
+let cap_next_free = 0;
+let CAP_SOFT_MAX = 8;
+
+fn cap_is_valid(idx) {
+    if (idx < 0) { return 0; }
+    if (idx >= CAP_SOFT_MAX) { return 0; }
+    if (cap_type_t[idx] == CAP_INVALID) { return 0; }
+    return 1;
+}
+
+fn cap_has_right(idx, right) {
+    if (cap_is_valid(idx) == 0) { return 0; }
+    if ((cap_rights[idx] & right) != 0) { return 1; }
+    return 0;
+}
+
+fn cap_create(type, rights, object, badge) {
+    let i = 0;
+    while (i < CAP_SOFT_MAX) {
+        if (cap_type_t[i] == CAP_INVALID) {
+            cap_type_t[i] = type;
+            cap_rights[i] = rights;
+            cap_object[i] = object;
+            cap_badge[i]  = badge;
+            return i;
+        }
+        i = i + 1;
+    }
+    return ERR_NOMEM;
+}
+
+fn cap_revoke(idx) {
+    if (cap_is_valid(idx) == 0) { return ERR_INVAL; }
+    cap_type_t[idx] = CAP_INVALID;
+    cap_rights[idx] = 0;
+    cap_object[idx] = 0;
+    cap_badge[idx]  = 0;
+    return OK;
+}

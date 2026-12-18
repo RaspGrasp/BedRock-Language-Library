@@ -1,0 +1,23 @@
+// ============================================================
+// BRX Services - Registry
+// ============================================================
+
+include "svc_types.br";
+include "k_types.br";
+
+let svc_present = [0, 0, 0, 0, 0, 0, 0, 0];
+let svc_handler = [0, 0, 0, 0, 0, 0, 0, 0];
+
+fn svc_register(id, handler) {
+    if (id < 0) { return ERR_INVAL; }
+    if (id >= SVC_MAX) { return ERR_INVAL; }
+    svc_present[id] = 1;
+    svc_handler[id] = handler;
+    return OK;
+}
+
+fn svc_is_present(id) {
+    if (id < 0) { return 0; }
+    if (id >= SVC_MAX) { return 0; }
+    return svc_present[id];
+}

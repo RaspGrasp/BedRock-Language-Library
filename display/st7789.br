@@ -1,0 +1,264 @@
+// ============================================================
+// BedRock Driver - ST7789 SPI color TFT (e.g. the 1.47" 172x320 module,
+// ST7789 controller, SPI interface, sold unsoldered)
+// Bit-banged SPI, mode 0, MSB first — same style as oled_ssd1306.br's
+// bit-banged I2C: no hardware SPI peripheral needed, works on any GPIO.
+//
+// Wiring (EDIT THESE FOR YOUR BOARD — these are placeholders):
+//   GND -> GND     VDD/VCC -> 3.3V      BL -> 3.3V (or control it, see below)
+//   SCL -> TFT_SCLK_PIN (clock)         SDA -> TFT_MOSI_PIN (data in)
+//   RES -> TFT_RES_PIN (reset)          DC  -> TFT_DC_PIN  (data/command)
+//   CS  -> TFT_CS_PIN  (chip select)
+// ============================================================
+
+include "k_types.br";
+include "font5x7.br";
+
+// ---- wiring: change the pin numbers, masks follow automatically ----
+root TFT_SCLK_PIN = 2;
+root TFT_MOSI_PIN = 6;
+root TFT_CS_PIN   = 8;
+root TFT_DC_PIN   = 0;
+root TFT_RES_PIN  = 18;
+
+root TFT_SCLK_M = 1 << 2;
+root TFT_MOSI_M = 1 << 6;
+root TFT_CS_M   = 1 << 8;
+root TFT_DC_M   = 1 << 0;
+root TFT_RES_M  = 1 << 18;
+
+root GPIO_OUT_W1TS    = 0x60004008;
+root GPIO_OUT_W1TC    = 0x6000400C;
+root GPIO_ENABLE_W1TS = 0x60004024;
+root IO_MUX_BASE      = 0x60009004;
+
+// ---- panel geometry ----
+// 172x320 ST7789 modules are a GRAM window inside a 240x320 controller:
+// most need a column offset so the visible area lines up. If your image is
+// shifted sideways, adjust TFT_XOFF (34 is the common value for this panel).
+root TFT_W    = 172;
+root TFT_H    = 320;
+root TFT_XOFF = 34;
+root TFT_YOFF = 0;
+
+// ---- RGB565 colors ----
+root TFT_BLACK = 0x0000;
+root TFT_WHITE = 0xFFFF;
+root TFT_RED   = 0xF800;
+root TFT_GREEN = 0x07E0;
+root TFT_BLUE  = 0x001F;
+root TFT_YELLOW = 0xFFE0;
+root TFT_CYAN   = 0x07FF;
+root TFT_MAGENTA = 0xF81F;
+
+// ---- commands ----
+root TFT_SWRESET = 0x01;
+root TFT_SLPOUT  = 0x11;
+root TFT_COLMOD  = 0x3A;
+root TFT_MADCTL  = 0x36;
+root TFT_INVON   = 0x21;
+root TFT_NORON   = 0x13;
+root TFT_DISPON  = 0x29;
+root TFT_CASET   = 0x2A;
+root TFT_RASET   = 0x2B;
+root TFT_RAMWR   = 0x2C;
+
+fn tft_dly(n) {
+    let i = 0;
+    while (i < n) { i = i + 1; }
+}
+
+// ---- pins ----
+fn tft_pin_out(mask, mux_n) {
+    poke(IO_MUX_BASE + mux_n * 4, 0x1000);
+    poke(GPIO_ENABLE_W1TS, mask);
+}
+
+fn tft_pins_init() {
+    tft_pin_out(TFT_SCLK_M, TFT_SCLK_PIN);
+    tft_pin_out(TFT_MOSI_M, TFT_MOSI_PIN);
+    tft_pin_out(TFT_CS_M,   TFT_CS_PIN);
+    tft_pin_out(TFT_DC_M,   TFT_DC_PIN);
+    tft_pin_out(TFT_RES_M,  TFT_RES_PIN);
+    poke(GPIO_OUT_W1TS, TFT_CS_M);   // CS idle high
+    poke(GPIO_OUT_W1TS, TFT_RES_M);  // RES idle high
+    poke(GPIO_OUT_W1TC, TFT_SCLK_M); // clock idle low (mode 0)
+}
+
+// ---- bit-banged SPI, mode 0 MSB first ----
+fn tft_cs_lo() { poke(GPIO_OUT_W1TC, TFT_CS_M); }
+fn tft_cs_hi() { poke(GPIO_OUT_W1TS, TFT_CS_M); }
+fn tft_dc_cmd()  { poke(GPIO_OUT_W1TC, TFT_DC_M); }
+fn tft_dc_data() { poke(GPIO_OUT_W1TS, TFT_DC_M); }
+
+fn tft_spi_byte(b) {
+    let m = 128;
+    while (m > 0) {
+        if ((b & m) != 0) { poke(GPIO_OUT_W1TS, TFT_MOSI_M); } else { poke(GPIO_OUT_W1TC, TFT_MOSI_M); }
+        poke(GPIO_OUT_W1TS, TFT_SCLK_M);   // data sampled on rising edge
+        poke(GPIO_OUT_W1TC, TFT_SCLK_M);
+        m = m >> 1;
+    }
+}
+
+fn tft_cmd(c) {
+    tft_cs_lo();
+    tft_dc_cmd();
+    tft_spi_byte(c & 255);
+    tft_cs_hi();
+}
+
+fn tft_cmd1(c, d0) {
+    tft_cs_lo();
+    tft_dc_cmd();
+    tft_spi_byte(c & 255);
+    tft_dc_data();
+    tft_spi_byte(d0 & 255);
+    tft_cs_hi();
+}
+
+fn tft_cmd2(c, d0, d1) {
+    tft_cs_lo();
+    tft_dc_cmd();
+    tft_spi_byte(c & 255);
+    tft_dc_data();
+    tft_spi_byte(d0 & 255);
+    tft_spi_byte(d1 & 255);
+    tft_cs_hi();
+}
+
+fn tft_reset() {
+    poke(GPIO_OUT_W1TC, TFT_RES_M);
+    tft_dly(40000);
+    poke(GPIO_OUT_W1TS, TFT_RES_M);
+    tft_dly(60000);
+}
+
+fn tft_init() {
+    tft_pins_init();
+    tft_reset();
+
+    tft_cmd(TFT_SWRESET);
+    tft_dly(60000);
+    tft_cmd(TFT_SLPOUT);
+    tft_dly(60000);
+    tft_cmd1(TFT_COLMOD, 0x55);      // 16 bpp / RGB565
+    tft_cmd1(TFT_MADCTL, 0x00);      // orientation; try 0x60/0xA0/0xC0 to rotate
+    tft_cmd(TFT_INVON);              // most ST7789 panels need inversion ON for correct colors
+    tft_cmd(TFT_NORON);
+    tft_dly(10000);
+    tft_cmd(TFT_DISPON);
+    tft_dly(10000);
+    return OK;
+}
+
+fn tft_set_window(x0, y0, x1, y1) {
+    let xa = x0 + TFT_XOFF;
+    let xb = x1 + TFT_XOFF;
+    let ya = y0 + TFT_YOFF;
+    let yb = y1 + TFT_YOFF;
+
+    tft_cs_lo();
+    tft_dc_cmd(); tft_spi_byte(TFT_CASET);
+    tft_dc_data();
+    tft_spi_byte((xa >> 8) & 255); tft_spi_byte(xa & 255);
+    tft_spi_byte((xb >> 8) & 255); tft_spi_byte(xb & 255);
+    tft_cs_hi();
+
+    tft_cs_lo();
+    tft_dc_cmd(); tft_spi_byte(TFT_RASET);
+    tft_dc_data();
+    tft_spi_byte((ya >> 8) & 255); tft_spi_byte(ya & 255);
+    tft_spi_byte((yb >> 8) & 255); tft_spi_byte(yb & 255);
+    tft_cs_hi();
+
+    tft_cs_lo();
+    tft_dc_cmd(); tft_spi_byte(TFT_RAMWR);
+    tft_dc_data();
+    // CS stays low; caller streams pixel bytes then calls tft_end_ramwr()
+}
+
+fn tft_end_ramwr() {
+    tft_cs_hi();
+}
+
+fn tft_push_pixel(color) {
+    tft_spi_byte((color >> 8) & 255);
+    tft_spi_byte(color & 255);
+}
+
+fn tft_fill_rect(x, y, w, h, color) {
+    if (w <= 0) { return; }
+    if (h <= 0) { return; }
+    tft_set_window(x, y, x + w - 1, y + h - 1);
+    let n = w * h;
+    let i = 0;
+    while (i < n) {
+        tft_push_pixel(color);
+        i = i + 1;
+    }
+    tft_end_ramwr();
+}
+
+fn tft_clear(color) {
+    tft_fill_rect(0, 0, TFT_W, TFT_H, color);
+}
+
+fn tft_set_pixel(x, y, color) {
+    if (x < 0) { return; }
+    if (y < 0) { return; }
+    if (x >= TFT_W) { return; }
+    if (y >= TFT_H) { return; }
+    tft_fill_rect(x, y, 1, 1, color);
+}
+
+// ---- text, reusing the 5x7 font bitmap from font5x7.br ----
+// Draws one character at (x,y), scaled by `scale` (1 = 5x7 px, 2 = 10x14 px...).
+fn tft_char(x, y, ch, fg, bg, scale) {
+    let col = 0;
+    while (col < 5) {
+        let bits = font_col(ch, col);
+        let row = 0;
+        while (row < 7) {
+            let on = bits & (1 << row);
+            let c = bg;
+            if (on != 0) { c = fg; }
+            tft_fill_rect(x + col * scale, y + row * scale, scale, scale, c);
+            row = row + 1;
+        }
+        col = col + 1;
+    }
+}
+
+// Draws a single-line string, read from the tft_msg[] buffer below.
+//
+// IMPORTANT (verified against a real compiled binary in an emulator, see
+// the project's test notes): brc3 1.0.3-foundation does not correctly pass
+// an array as a function argument and index it inside the callee — the
+// index always reads back 0 there, even though indexing the very same
+// array works fine in the function that declared it (or a top-level/global
+// array indexed by name, as the rest of this codebase's drivers do —
+// oled_ssd1306.br's `fb[idx]`, net_chacha.br's `cc_keyb[i]`, etc. never pass
+// the array itself as a parameter). So tft_text does NOT take the string as
+// a parameter: fill the shared tft_msg[] buffer first, then call it with
+// just the length.
+//
+//   tft_msg[0] = 72; tft_msg[1] = 73;      // "HI"
+//   tft_text(5, 110, 2, TFT_WHITE, TFT_BLACK, 1);
+root TFT_MSG_MAX = 32;
+let tft_msg = [
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+];
+
+fn tft_text(x, y, len, fg, bg, scale) {
+    let n = len;
+    if (n > TFT_MSG_MAX) { n = TFT_MSG_MAX; }
+    let i = 0;
+    let cx = x;
+    while (i < n) {
+        tft_char(cx, y, tft_msg[i], fg, bg, scale);
+        cx = cx + 6 * scale;   // 5 px glyph + 1 px gap, scaled
+        i = i + 1;
+    }
+}

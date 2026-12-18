@@ -1,0 +1,298 @@
+{
+  "format": 1,
+  "note": "Manifest of this library. All .br files live flat in this folder root so BedRock's own include resolution (source file's directory first) keeps working untouched. This file is the scalable index on top of that flat layout: add a new module by (1) dropping the .br file in the root and (2) appending one entry here with a unique id and category — never nest it in a subfolder, or includes that reference it break.",
+  "categories": [
+    {
+      "id": "port",
+      "title": "Hardware port layer (ESP32-C3)"
+    },
+    {
+      "id": "display",
+      "title": "Display drivers"
+    },
+    {
+      "id": "memory",
+      "title": "Memory management"
+    },
+    {
+      "id": "storage",
+      "title": "Flash / firmware images"
+    },
+    {
+      "id": "net",
+      "title": "Communication & crypto"
+    },
+    {
+      "id": "sched_cap",
+      "title": "Scheduling & capabilities"
+    },
+    {
+      "id": "servicebus",
+      "title": "Service bus pattern"
+    },
+    {
+      "id": "types",
+      "title": "Base types"
+    },
+    {
+      "id": "config",
+      "title": "Memory map (template only)"
+    },
+    {
+      "id": "tools",
+      "title": "Host-side tools (Python, not BedRock includes)"
+    }
+  ],
+  "modules": [
+    {
+      "id": "port_gpio",
+      "file": "port_gpio.br",
+      "category": "port",
+      "depends": [
+        "k_types.br"
+      ],
+      "reusable": true,
+      "summary": "GPIO set/clear/read."
+    },
+    {
+      "id": "port_timer",
+      "file": "port_timer.br",
+      "category": "port",
+      "depends": [
+        "memmap_esp32c3.br",
+        "k_types.br"
+      ],
+      "reusable": true,
+      "summary": "Polled system timer (tick source)."
+    },
+    {
+      "id": "port_uart",
+      "file": "port_uart.br",
+      "category": "port",
+      "depends": [
+        "k_types.br"
+      ],
+      "reusable": true,
+      "summary": "UART0 driver, wired for 9600-baud HC-12 on GPIO20/21; repoint for other uses."
+    },
+    {
+      "id": "port_buzzer",
+      "file": "port_buzzer.br",
+      "category": "port",
+      "depends": [
+        "k_types.br",
+        "port_gpio.br"
+      ],
+      "reusable": true,
+      "summary": "Passive buzzer on GPIO5."
+    },
+    {
+      "id": "port_wdt",
+      "file": "port_wdt.br",
+      "category": "port",
+      "depends": [
+        "k_types.br"
+      ],
+      "reusable": true,
+      "summary": "Disables both ESP32-C3 watchdogs."
+    },
+    {
+      "id": "port_hal",
+      "file": "port_hal.br",
+      "category": "port",
+      "depends": [
+        "k_types.br",
+        "port_wdt.br",
+        "port_gpio.br",
+        "port_uart.br"
+      ],
+      "reusable": true,
+      "summary": "hal_init() wiring the port_* drivers together."
+    },
+    {
+      "id": "port_cpu",
+      "file": "port_cpu.br",
+      "category": "port",
+      "depends": [
+        "memmap_esp32c3.br"
+      ],
+      "reusable": true,
+      "summary": "Register save/restore context layout matching BedRock's RISC-V backend."
+    },
+    {
+      "id": "oled_ssd1306",
+      "file": "oled_ssd1306.br",
+      "category": "display",
+      "depends": [
+        "k_types.br"
+      ],
+      "reusable": true,
+      "summary": "Bit-banged I2C driver for the SSD1306 128x64 OLED (SDA=GPIO10, SCL=GPIO7, addr 0x3C)."
+    },
+    {
+      "id": "font5x7",
+      "file": "font5x7.br",
+      "category": "display",
+      "depends": [
+        "oled_ssd1306.br"
+      ],
+      "reusable": true,
+      "summary": "5x7 bitmap font, A-Z + digits."
+    },
+    {
+      "id": "k_heap",
+      "file": "k_heap.br",
+      "category": "memory",
+      "depends": [
+        "memmap_esp32c3.br",
+        "k_types.br"
+      ],
+      "reusable": true,
+      "summary": "First-fit heap allocator, 8-byte headers, owner tags, block merging."
+    },
+    {
+      "id": "k_mem",
+      "file": "k_mem.br",
+      "category": "memory",
+      "depends": [
+        "k_types.br",
+        "memmap_esp32c3.br"
+      ],
+      "reusable": true,
+      "summary": "Simple bump/physical memory manager underneath k_heap."
+    },
+    {
+      "id": "k_flash",
+      "file": "k_flash.br",
+      "category": "storage",
+      "depends": [],
+      "reusable": true,
+      "summary": "Calls ESP32-C3 ROM flash routines via a RAM trampoline bridging BedRock's calling convention."
+    },
+    {
+      "id": "k_image",
+      "file": "k_image.br",
+      "category": "storage",
+      "depends": [
+        "memmap_esp32c3.br",
+        "k_types.br",
+        "k_flash.br"
+      ],
+      "reusable": true,
+      "summary": "Minimal firmware-image format: 64-byte header + payload + CRC32."
+    },
+    {
+      "id": "net_chacha",
+      "file": "net_chacha.br",
+      "category": "net",
+      "depends": [],
+      "reusable": true,
+      "summary": "Standalone ChaCha20 stream cipher (RFC 8439), encrypt-only."
+    },
+    {
+      "id": "net_link",
+      "file": "net_link.br",
+      "category": "net",
+      "depends": [
+        "k_types.br",
+        "port_uart.br",
+        "port_timer.br"
+      ],
+      "reusable": true,
+      "summary": "Generic framed UART link layer: sync byte + type/seq/len/payload + CRC16-CCITT."
+    },
+    {
+      "id": "usbsync",
+      "file": "usbsync.br",
+      "category": "net",
+      "depends": [],
+      "reusable": true,
+      "summary": "Watches USB serial for a magic string to trigger a mode switch (e.g. update/recovery)."
+    },
+    {
+      "id": "k_sched",
+      "file": "k_sched.br",
+      "category": "sched_cap",
+      "depends": [
+        "k_types.br",
+        "k_mem.br",
+        "memmap_esp32c3.br",
+        "port_timer.br",
+        "port_cpu.br"
+      ],
+      "reusable": true,
+      "summary": "Round-robin scheduler, fixed time slices."
+    },
+    {
+      "id": "k_cap",
+      "file": "k_cap.br",
+      "category": "sched_cap",
+      "depends": [
+        "k_types.br",
+        "memmap_esp32c3.br"
+      ],
+      "reusable": true,
+      "summary": "Flat parallel-array capability table (type/rights/object/badge)."
+    },
+    {
+      "id": "svc_types",
+      "file": "svc_types.br",
+      "category": "servicebus",
+      "depends": [
+        "k_types.br"
+      ],
+      "reusable": true,
+      "summary": "Stable numeric service IDs + shared message layout."
+    },
+    {
+      "id": "svc_registry",
+      "file": "svc_registry.br",
+      "category": "servicebus",
+      "depends": [
+        "svc_types.br",
+        "k_types.br"
+      ],
+      "reusable": true,
+      "summary": "svc_register(id, handler) + dispatch by ID."
+    },
+    {
+      "id": "k_types",
+      "file": "k_types.br",
+      "category": "types",
+      "depends": [],
+      "reusable": true,
+      "summary": "Base result/error codes: OK, ERR, ERR_NOMEM, ERR_INVAL, ERR_NOCAP, ERR_FULL, ERR_NOTFOUND."
+    },
+    {
+      "id": "memmap_esp32c3",
+      "file": "memmap_esp32c3.br",
+      "category": "config",
+      "depends": [],
+      "reusable": false,
+      "summary": "BRX's own RAM-layout addresses. Template for the pattern only — copy and re-address per project."
+    },
+    {
+      "id": "st7789",
+      "file": "st7789.br",
+      "category": "display",
+      "depends": [
+        "font5x7.br",
+        "k_types.br"
+      ],
+      "reusable": true,
+      "summary": "Bit-banged SPI driver for the ST7789 172x320 colour TFT, targeting the ESP32-C3 on RISC-V: init, fill, pixel, RGB565 colours and text. The pin constants at the top of st7789.br (TFT_SCLK_PIN, TFT_MOSI_PIN, TFT_CS_PIN, TFT_DC_PIN, TFT_RES_PIN) are placeholders; change them for your own wiring."
+    }
+  ],
+  "tools": [
+    {
+      "id": "brx_pack",
+      "file": "tools/brx_pack.py",
+      "summary": "Packs a compiled .bin into the k_image.br header+CRC32 format."
+    },
+    {
+      "id": "brx_update",
+      "file": "tools/brx_update.py",
+      "summary": "Serial updater speaking the INFO/PUT/WRITE/BOOT protocol."
+    }
+  ]
+}

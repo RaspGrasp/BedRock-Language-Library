@@ -1,0 +1,43 @@
+// ============================================================
+// BRX Kernel - Physical Memory Manager
+// ============================================================
+
+include "k_types.br";
+include "memmap_esp32c3.br";
+
+let kheap_base = 0;
+let kheap_end  = 0;
+let kheap_cur  = 0;
+
+fn mem_init() {
+    kheap_base = K_HEAP_START;
+    kheap_end  = K_HEAP_END;
+    kheap_cur  = K_HEAP_START;
+    return OK;
+}
+
+fn kmalloc(size) {
+    let aligned = (size + 7) & (0xFFFFFFFF - 7);
+    if ((kheap_cur + aligned) > kheap_end) {
+        return 0;
+    }
+    let ptr = kheap_cur;
+    kheap_cur = kheap_cur + aligned;
+    return ptr;
+}
+
+fn kfree(ptr) {
+    return OK;
+}
+
+fn mem_kernel_heap_used() {
+    return kheap_cur - kheap_base;
+}
+
+fn mem_kernel_heap_total() {
+    return kheap_end - kheap_base;
+}
+
+fn mem_kernel_heap_free() {
+    return kheap_end - kheap_cur;
+}

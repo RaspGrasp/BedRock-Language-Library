@@ -1,0 +1,121 @@
+// ChaCha20 stream cipher (RFC 8439). Encrypts only, there is no authentication.
+//
+// To use it: put the 32 key bytes in cc_keyb and call cc_load_key(), then for every message call
+// cc_set_nonce(a, b, c) with a nonce that is never repeated for the same key, put the data in cc_buf
+// (one byte per element) and call cc_crypt(length, 1). The same call decrypts.
+
+let cc_keyb = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+];
+let cc_key   = [0, 0, 0, 0, 0, 0, 0, 0];
+let cc_nonce = [0, 0, 0];
+let cc_state = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+let cc_x     = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+let cc_ks    = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+let cc_buf = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+];
+
+fn cc_rotl(v, n) {
+    return (v << n) | (v >> (32 - n));
+}
+
+fn cc_qr(a, b, c, d) {
+    let xa = cc_x[a];
+    let xb = cc_x[b];
+    let xc = cc_x[c];
+    let xd = cc_x[d];
+
+    xa = xa + xb;  xd = cc_rotl(xd ^ xa, 16);
+    xc = xc + xd;  xb = cc_rotl(xb ^ xc, 12);
+    xa = xa + xb;  xd = cc_rotl(xd ^ xa, 8);
+    xc = xc + xd;  xb = cc_rotl(xb ^ xc, 7);
+
+    cc_x[a] = xa;
+    cc_x[b] = xb;
+    cc_x[c] = xc;
+    cc_x[d] = xd;
+}
+
+fn cc_load_key() {
+    let i = 0;
+    while (i < 8) {
+        let b0 = cc_keyb[i * 4] & 0xFF;
+        let b1 = cc_keyb[i * 4 + 1] & 0xFF;
+        let b2 = cc_keyb[i * 4 + 2] & 0xFF;
+        let b3 = cc_keyb[i * 4 + 3] & 0xFF;
+        cc_key[i] = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+        i = i + 1;
+    }
+}
+
+fn cc_set_nonce(a, b, c) {
+    cc_nonce[0] = a;
+    cc_nonce[1] = b;
+    cc_nonce[2] = c;
+}
+
+// one 64 byte block of keystream into cc_ks
+fn cc_block(counter) {
+    cc_state[0] = 0x61707865;
+    cc_state[1] = 0x3320646e;
+    cc_state[2] = 0x79622d32;
+    cc_state[3] = 0x6b206574;
+    let i = 0;
+    while (i < 8) {
+        cc_state[4 + i] = cc_key[i];
+        i = i + 1;
+    }
+    cc_state[12] = counter;
+    cc_state[13] = cc_nonce[0];
+    cc_state[14] = cc_nonce[1];
+    cc_state[15] = cc_nonce[2];
+
+    i = 0;
+    while (i < 16) {
+        cc_x[i] = cc_state[i];
+        i = i + 1;
+    }
+
+    let round = 0;
+    while (round < 10) {
+        cc_qr(0, 4, 8, 12);
+        cc_qr(1, 5, 9, 13);
+        cc_qr(2, 6, 10, 14);
+        cc_qr(3, 7, 11, 15);
+        cc_qr(0, 5, 10, 15);
+        cc_qr(1, 6, 11, 12);
+        cc_qr(2, 7, 8, 13);
+        cc_qr(3, 4, 9, 14);
+        round = round + 1;
+    }
+
+    i = 0;
+    while (i < 16) {
+        cc_ks[i] = cc_x[i] + cc_state[i];
+        i = i + 1;
+    }
+}
+
+// xor cc_buf[0 .. len-1] with the keystream, in place
+fn cc_crypt(len, counter) {
+    let pos = 0;
+    let blk = 0;
+    while (pos < len) {
+        cc_block(counter + blk);
+        let j = 0;
+        while (j < 64) {
+            if (pos < len) {
+                let key_byte = (cc_ks[j >> 2] >> ((j & 3) * 8)) & 0xFF;
+                cc_buf[pos] = (cc_buf[pos] & 0xFF) ^ key_byte;
+                pos = pos + 1;
+            }
+            j = j + 1;
+        }
+        blk = blk + 1;
+    }
+}

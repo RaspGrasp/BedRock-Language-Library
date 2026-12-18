@@ -1,0 +1,65 @@
+// ============================================================
+// BRX Port - UART0 for the HC-12 radio (9600 baud)
+// HC-12 TXD -> GPIO20, HC-12 RXD -> GPIO21 (the default UART0 pins)
+// Same register sequence as the working BIC firmware (br3_hal.br)
+// ============================================================
+
+include "k_types.br";
+
+root UART0_FIFO    = 0x60000000;
+root UART0_CLKDIV  = 0x60000014;
+root UART0_STATUS  = 0x6000001C;
+root UART0_CLKCONF = 0x60000078;
+root RNG_REG       = 0x600260B0;
+
+let uart_ready = 0;
+
+// the ROM leaves UART0 at 115200: scale its divider by 12 for 9600 (run once only)
+fn port_uart_init() {
+    if (uart_ready == 1) { return OK; }
+    uart_ready = 1;
+    let cd = peek(UART0_CLKDIV);
+    let ip = cd & 0xFFF;
+    let fr = (cd >> 20) & 15;
+    let t16 = ip * 16 + fr;
+    let cc = peek(UART0_CLKCONF);
+    let n0 = (cc >> 12) & 255;
+    let n1 = n0 * 2 + 1;
+    let t = t16 * 6;
+    let ni = t >> 4;
+    let nf = t & 15;
+    let cc2 = (cc & 0xFFF00FFF) | (n1 << 12);
+    poke(UART0_CLKCONF, cc2);
+    poke(UART0_CLKDIV, ni | (nf << 20));
+    let guard = 0;
+    while ((peek(UART0_STATUS) & 0x3FF) != 0) {
+        let junk = peek(UART0_FIFO);
+        guard = guard + 1;
+        if (guard > 200) { break; }
+    }
+    return OK;
+}
+
+fn port_uart_tx(b) {
+    let guard = 0;
+    while (((peek(UART0_STATUS) >> 16) & 0x3FF) > 120) {
+        guard = guard + 1;
+        if (guard > 1000000) { return 0; }
+    }
+    poke(UART0_FIFO, b & 0xFF);
+    return 0;
+}
+
+fn port_uart_rx_ready() {
+    if ((peek(UART0_STATUS) & 0x3FF) != 0) { return 1; }
+    return 0;
+}
+
+fn port_uart_rx() {
+    let v = peek(UART0_FIFO);
+    return v & 0xFF;
+}
+
+fn port_rand() {
+    return peek(RNG_REG);
+}

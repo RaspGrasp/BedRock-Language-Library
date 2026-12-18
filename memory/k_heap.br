@@ -1,0 +1,113 @@
+// ============================================================
+// Kernel: light memory manager
+// One heap, first fit, 8 byte headers, free blocks are merged. Every block has an owner tag
+// (kernel / system / app) so INFO can show who holds what, and an app that exits can be cleaned up.
+//   header word 0: size of the block in bytes including the header (multiple of 8)
+//   header word 1: 0 free, else the owner tag
+// ============================================================
+
+include "memmap_esp32c3.br";
+include "brx_abi.br";
+
+root H_MIN_SPLIT = 16;
+
+fn heap_init() {
+    poke(HEAP_BASE, HEAP_END - HEAP_BASE);
+    poke(HEAP_BASE + 4, 0);
+}
+
+fn heap_merge() {
+    let p = HEAP_BASE;
+    while (p < HEAP_END) {
+        let sz = peek(p);
+        if (sz == 0) { break; }
+        let nx = p + sz;
+        if (nx >= HEAP_END) { break; }
+        let merged = 0;
+        if (peek(p + 4) == 0) {
+            if (peek(nx + 4) == 0) {
+                poke(p, sz + peek(nx));
+                merged = 1;
+            }
+        }
+        if (merged == 0) { p = nx; }
+    }
+}
+
+fn heap_alloc(bytes, owner) {
+    let need = ((bytes + 7) & 0xFFFFFFF8) + 8;
+    let p = HEAP_BASE;
+    while (p < HEAP_END) {
+        let sz = peek(p);
+        if (sz == 0) { break; }
+        if (peek(p + 4) == 0) {
+            if (sz >= need) {
+                if ((sz - need) >= H_MIN_SPLIT) {
+                    poke(p + need, sz - need);
+                    poke(p + need + 4, 0);
+                    poke(p, need);
+                }
+                poke(p + 4, owner);
+                return p + 8;
+            }
+        }
+        p = p + sz;
+    }
+    return 0;
+}
+
+fn heap_free(addr) {
+    if (addr < (HEAP_BASE + 8)) { return 0; }
+    if (addr >= HEAP_END) { return 0; }
+    poke(addr - 4, 0);
+    heap_merge();
+    return 1;
+}
+
+// release every block of one owner (an app that did not clean up)
+fn heap_free_owner(owner) {
+    let p = HEAP_BASE;
+    while (p < HEAP_END) {
+        let sz = peek(p);
+        if (sz == 0) { break; }
+        if (peek(p + 4) == owner) { poke(p + 4, 0); }
+        p = p + sz;
+    }
+    heap_merge();
+}
+
+// what: 0 total, 1 used, 2 free, 3 largest free block, 4 blocks, 5 free blocks, 6 used by system, 7 used by apps
+fn heap_stat(what) {
+    let used = 0;
+    let freeb = 0;
+    let big = 0;
+    let n = 0;
+    let nf = 0;
+    let us = 0;
+    let ua = 0;
+    let p = HEAP_BASE;
+    while (p < HEAP_END) {
+        let sz = peek(p);
+        if (sz == 0) { break; }
+        let o = peek(p + 4);
+        n = n + 1;
+        if (o == 0) {
+            nf = nf + 1;
+            freeb = freeb + sz;
+            if (sz > big) { big = sz; }
+        } else {
+            used = used + sz;
+            if (o == OWN_SYSTEM) { us = us + sz; }
+            if (o == OWN_APP) { ua = ua + sz; }
+        }
+        p = p + sz;
+    }
+    if (what == 0) { return HEAP_END - HEAP_BASE; }
+    if (what == 1) { return used; }
+    if (what == 2) { return freeb; }
+    if (what == 3) { return big; }
+    if (what == 4) { return n; }
+    if (what == 5) { return nf; }
+    if (what == 6) { return us; }
+    return ua;
+}
