@@ -1,0 +1,94 @@
+// ============================================================
+// 5x7 font — full uppercase A-Z + digits for UI/boot text
+// ============================================================
+
+fn font_col(ch, col) {
+    if (col < 0) { return 0; }
+    if (col > 4) { return 0; }
+    if (ch == 32) { return 0; }
+
+    if (ch == 48) { if (col==0){return 0x3E;} if(col==1){return 0x51;} if(col==2){return 0x49;} if(col==3){return 0x45;} return 0x3E; }
+    if (ch == 49) { if (col==0){return 0x00;} if(col==1){return 0x42;} if(col==2){return 0x7F;} if(col==3){return 0x40;} return 0x00; }
+    if (ch == 50) { if (col==0){return 0x72;} if(col==1){return 0x49;} if(col==2){return 0x49;} if(col==3){return 0x49;} return 0x46; }
+    if (ch == 51) { if (col==0){return 0x21;} if(col==1){return 0x41;} if(col==2){return 0x49;} if(col==3){return 0x4D;} return 0x33; }
+    if (ch == 52) { if (col==0){return 0x18;} if(col==1){return 0x14;} if(col==2){return 0x12;} if(col==3){return 0x7F;} return 0x10; }
+    if (ch == 53) { if (col==0){return 0x27;} if(col==1){return 0x45;} if(col==2){return 0x45;} if(col==3){return 0x45;} return 0x39; }
+    if (ch == 54) { if (col==0){return 0x3C;} if(col==1){return 0x4A;} if(col==2){return 0x49;} if(col==3){return 0x49;} return 0x31; }
+    if (ch == 55) { if (col==0){return 0x41;} if(col==1){return 0x21;} if(col==2){return 0x11;} if(col==3){return 0x09;} return 0x07; }
+    if (ch == 56) { if (col==0){return 0x36;} if(col==1){return 0x49;} if(col==2){return 0x49;} if(col==3){return 0x49;} return 0x36; }
+    if (ch == 57) { if (col==0){return 0x46;} if(col==1){return 0x49;} if(col==2){return 0x49;} if(col==3){return 0x29;} return 0x1E; }
+    if (ch == 58) { if (col==2){return 0x14;} return 0; }
+
+    if (ch == 65) { if (col==0){return 0x7C;} if(col==1){return 0x12;} if(col==2){return 0x11;} if(col==3){return 0x12;} return 0x7C; } // A
+    if (ch == 66) { if (col==0){return 0x7F;} if(col==1){return 0x49;} if(col==2){return 0x49;} if(col==3){return 0x49;} return 0x36; } // B
+    if (ch == 67) { if (col==0){return 0x3E;} if(col==1){return 0x41;} if(col==2){return 0x41;} if(col==3){return 0x41;} return 0x22; } // C
+    if (ch == 68) { if (col==0){return 0x7F;} if(col==1){return 0x41;} if(col==2){return 0x41;} if(col==3){return 0x41;} return 0x3E; } // D
+    if (ch == 69) { if (col==0){return 0x7F;} if(col==1){return 0x49;} if(col==2){return 0x49;} if(col==3){return 0x49;} return 0x41; } // E
+    if (ch == 70) { if (col==0){return 0x7F;} if(col==1){return 0x09;} if(col==2){return 0x09;} if(col==3){return 0x09;} return 0x01; } // F
+    if (ch == 71) { if (col==0){return 0x3E;} if(col==1){return 0x41;} if(col==2){return 0x49;} if(col==3){return 0x49;} return 0x7A; } // G
+    if (ch == 72) { if (col==0){return 0x7F;} if(col==1){return 0x08;} if(col==2){return 0x08;} if(col==3){return 0x08;} return 0x7F; } // H
+    if (ch == 73) { if (col==0){return 0x00;} if(col==1){return 0x41;} if(col==2){return 0x7F;} if(col==3){return 0x41;} return 0x00; } // I
+    if (ch == 74) { if (col==0){return 0x20;} if(col==1){return 0x40;} if(col==2){return 0x41;} if(col==3){return 0x3F;} return 0x01; } // J
+    if (ch == 75) { if (col==0){return 0x7F;} if(col==1){return 0x08;} if(col==2){return 0x14;} if(col==3){return 0x22;} return 0x41; } // K
+    if (ch == 76) { if (col==0){return 0x7F;} if(col==1){return 0x40;} if(col==2){return 0x40;} if(col==3){return 0x40;} return 0x40; } // L
+    if (ch == 77) { if (col==0){return 0x7F;} if(col==1){return 0x02;} if(col==2){return 0x0C;} if(col==3){return 0x02;} return 0x7F; } // M
+    if (ch == 78) { if (col==0){return 0x7F;} if(col==1){return 0x04;} if(col==2){return 0x08;} if(col==3){return 0x10;} return 0x7F; } // N
+    if (ch == 79) { if (col==0){return 0x3E;} if(col==1){return 0x41;} if(col==2){return 0x41;} if(col==3){return 0x41;} return 0x3E; } // O
+    if (ch == 80) { if (col==0){return 0x7F;} if(col==1){return 0x09;} if(col==2){return 0x09;} if(col==3){return 0x09;} return 0x06; } // P
+    if (ch == 81) { if (col==0){return 0x3E;} if(col==1){return 0x41;} if(col==2){return 0x51;} if(col==3){return 0x21;} return 0x5E; } // Q
+    if (ch == 82) { if (col==0){return 0x7F;} if(col==1){return 0x09;} if(col==2){return 0x19;} if(col==3){return 0x29;} return 0x46; } // R
+    if (ch == 83) { if (col==0){return 0x46;} if(col==1){return 0x49;} if(col==2){return 0x49;} if(col==3){return 0x49;} return 0x31; } // S
+    if (ch == 84) { if (col==0){return 0x01;} if(col==1){return 0x01;} if(col==2){return 0x7F;} if(col==3){return 0x01;} return 0x01; } // T
+    if (ch == 85) { if (col==0){return 0x3F;} if(col==1){return 0x40;} if(col==2){return 0x40;} if(col==3){return 0x40;} return 0x3F; } // U
+    if (ch == 86) { if (col==0){return 0x1F;} if(col==1){return 0x20;} if(col==2){return 0x40;} if(col==3){return 0x20;} return 0x1F; } // V
+    if (ch == 87) { if (col==0){return 0x3F;} if(col==1){return 0x40;} if(col==2){return 0x38;} if(col==3){return 0x40;} return 0x3F; } // W
+    if (ch == 88) { if (col==0){return 0x63;} if(col==1){return 0x14;} if(col==2){return 0x08;} if(col==3){return 0x14;} return 0x63; } // X
+    if (ch == 89) { if (col==0){return 0x07;} if(col==1){return 0x08;} if(col==2){return 0x70;} if(col==3){return 0x08;} return 0x07; } // Y
+    if (ch == 90) { if (col==0){return 0x61;} if(col==1){return 0x51;} if(col==2){return 0x49;} if(col==3){return 0x45;} return 0x43; } // Z
+
+    // lowercase a-z
+    if (ch == 97) { if (col==0){return 0x20;} if(col==1){return 0x54;} if(col==2){return 0x54;} if(col==3){return 0x54;} return 0x78; } // a
+    if (ch == 98) { if (col==0){return 0x7F;} if(col==1){return 0x48;} if(col==2){return 0x44;} if(col==3){return 0x44;} return 0x38; } // b
+    if (ch == 99) { if (col==0){return 0x38;} if(col==1){return 0x44;} if(col==2){return 0x44;} if(col==3){return 0x44;} return 0x20; } // c
+    if (ch == 100) { if (col==0){return 0x38;} if(col==1){return 0x44;} if(col==2){return 0x44;} if(col==3){return 0x48;} return 0x7F; } // d
+    if (ch == 101) { if (col==0){return 0x38;} if(col==1){return 0x54;} if(col==2){return 0x54;} if(col==3){return 0x54;} return 0x18; } // e
+    if (ch == 102) { if (col==0){return 0x08;} if(col==1){return 0x7E;} if(col==2){return 0x09;} if(col==3){return 0x01;} return 0x02; } // f
+    if (ch == 103) { if (col==0){return 0x0C;} if(col==1){return 0x52;} if(col==2){return 0x52;} if(col==3){return 0x52;} return 0x3E; } // g
+    if (ch == 104) { if (col==0){return 0x7F;} if(col==1){return 0x08;} if(col==2){return 0x04;} if(col==3){return 0x04;} return 0x78; } // h
+    if (ch == 105) { if (col==0){return 0x00;} if(col==1){return 0x44;} if(col==2){return 0x7D;} if(col==3){return 0x40;} return 0x00; } // i
+    if (ch == 106) { if (col==0){return 0x20;} if(col==1){return 0x40;} if(col==2){return 0x44;} if(col==3){return 0x3D;} return 0x00; } // j
+    if (ch == 107) { if (col==0){return 0x7F;} if(col==1){return 0x10;} if(col==2){return 0x28;} if(col==3){return 0x44;} return 0x00; } // k
+    if (ch == 108) { if (col==0){return 0x00;} if(col==1){return 0x41;} if(col==2){return 0x7F;} if(col==3){return 0x40;} return 0x00; } // l
+    if (ch == 109) { if (col==0){return 0x7C;} if(col==1){return 0x04;} if(col==2){return 0x18;} if(col==3){return 0x04;} return 0x78; } // m
+    if (ch == 110) { if (col==0){return 0x7C;} if(col==1){return 0x08;} if(col==2){return 0x04;} if(col==3){return 0x04;} return 0x78; } // n
+    if (ch == 111) { if (col==0){return 0x38;} if(col==1){return 0x44;} if(col==2){return 0x44;} if(col==3){return 0x44;} return 0x38; } // o
+    if (ch == 112) { if (col==0){return 0x7C;} if(col==1){return 0x14;} if(col==2){return 0x14;} if(col==3){return 0x14;} return 0x08; } // p
+    if (ch == 113) { if (col==0){return 0x08;} if(col==1){return 0x14;} if(col==2){return 0x14;} if(col==3){return 0x18;} return 0x7C; } // q
+    if (ch == 114) { if (col==0){return 0x7C;} if(col==1){return 0x08;} if(col==2){return 0x04;} if(col==3){return 0x04;} return 0x08; } // r
+    if (ch == 115) { if (col==0){return 0x48;} if(col==1){return 0x54;} if(col==2){return 0x54;} if(col==3){return 0x54;} return 0x20; } // s
+    if (ch == 116) { if (col==0){return 0x04;} if(col==1){return 0x3F;} if(col==2){return 0x44;} if(col==3){return 0x40;} return 0x20; } // t
+    if (ch == 117) { if (col==0){return 0x3C;} if(col==1){return 0x40;} if(col==2){return 0x40;} if(col==3){return 0x20;} return 0x7C; } // u
+    if (ch == 118) { if (col==0){return 0x1C;} if(col==1){return 0x20;} if(col==2){return 0x40;} if(col==3){return 0x20;} return 0x1C; } // v
+    if (ch == 119) { if (col==0){return 0x3C;} if(col==1){return 0x40;} if(col==2){return 0x30;} if(col==3){return 0x40;} return 0x3C; } // w
+    if (ch == 120) { if (col==0){return 0x44;} if(col==1){return 0x28;} if(col==2){return 0x10;} if(col==3){return 0x28;} return 0x44; } // x
+    if (ch == 121) { if (col==0){return 0x0C;} if(col==1){return 0x50;} if(col==2){return 0x50;} if(col==3){return 0x50;} return 0x3C; } // y
+    if (ch == 122) { if (col==0){return 0x44;} if(col==1){return 0x64;} if(col==2){return 0x54;} if(col==3){return 0x4C;} return 0x44; } // z
+    // punctuation (added for UI hints and messages)
+    if (ch == 33) { if (col==0){return 0x00;} if(col==1){return 0x00;} if(col==2){return 0x5F;} if(col==3){return 0x00;} return 0x00; }
+    if (ch == 46) { if (col==0){return 0x00;} if(col==1){return 0x60;} if(col==2){return 0x60;} if(col==3){return 0x00;} return 0x00; }
+    if (ch == 44) { if (col==0){return 0x00;} if(col==1){return 0x50;} if(col==2){return 0x30;} if(col==3){return 0x00;} return 0x00; }
+    if (ch == 45) { if (col==0){return 0x08;} if(col==1){return 0x08;} if(col==2){return 0x08;} if(col==3){return 0x08;} return 0x08; }
+    if (ch == 63) { if (col==0){return 0x02;} if(col==1){return 0x01;} if(col==2){return 0x51;} if(col==3){return 0x09;} return 0x06; }
+    if (ch == 61) { if (col==0){return 0x14;} if(col==1){return 0x14;} if(col==2){return 0x14;} if(col==3){return 0x14;} return 0x14; }
+    if (ch == 62) { if (col==0){return 0x41;} if(col==1){return 0x22;} if(col==2){return 0x14;} if(col==3){return 0x08;} return 0x00; }
+    if (ch == 60) { if (col==0){return 0x08;} if(col==1){return 0x14;} if(col==2){return 0x22;} if(col==3){return 0x41;} return 0x00; }
+    if (ch == 47) { if (col==0){return 0x20;} if(col==1){return 0x10;} if(col==2){return 0x08;} if(col==3){return 0x04;} return 0x02; }
+    if (ch == 43) { if (col==0){return 0x08;} if(col==1){return 0x08;} if(col==2){return 0x3E;} if(col==3){return 0x08;} return 0x08; }
+    if (ch == 40) { if (col==0){return 0x00;} if(col==1){return 0x1C;} if(col==2){return 0x22;} if(col==3){return 0x41;} return 0x00; }
+    if (ch == 41) { if (col==0){return 0x00;} if(col==1){return 0x41;} if(col==2){return 0x22;} if(col==3){return 0x1C;} return 0x00; }
+    if (ch == 42) { if (col==0){return 0x14;} if(col==1){return 0x08;} if(col==2){return 0x3E;} if(col==3){return 0x08;} return 0x14; }
+    if (ch == 95) { if (col==0){return 0x40;} if(col==1){return 0x40;} if(col==2){return 0x40;} if(col==3){return 0x40;} return 0x40; }
+    if (ch == 35) { if (col==0){return 0x14;} if(col==1){return 0x7F;} if(col==2){return 0x14;} if(col==3){return 0x7F;} return 0x14; }
+
+    return 0; // empty, not a solid block
+}

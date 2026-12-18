@@ -1,0 +1,22 @@
+root BASE  = 0x42000008;
+root STACK = 0x3FC9F000;
+root DATA  = 0x3FC8F000;
+
+include "st7789.brx";
+
+fn main() {
+    tft_init();
+    tft_clear(TFT_BLACK);
+    tft_fill_rect(10, 20, 60, 40, TFT_RED);
+    tft_fill_rect(80, 20, 60, 40, TFT_GREEN);
+    tft_fill_rect(10, 70, 130, 30, TFT_BLUE);
+
+    let msg = "HI";
+    tft_text_str(5, 110, &msg, 2, TFT_WHITE, TFT_BLACK, 4);
+
+    let nums = [72, 73];
+    tft_text(5, 220, &nums, 2, TFT_YELLOW, TFT_BLACK, 3);
+
+    loop {
+    }
+}

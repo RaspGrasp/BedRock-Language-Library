@@ -1,0 +1,45 @@
+// ============================================================
+// BRX Kernel - Core Types
+// ============================================================
+
+// Basic result type
+root OK      = 0;
+root ERR     = -1;
+root ERR_NOMEM   = -2;
+root ERR_INVAL   = -3;
+root ERR_NOCAP   = -4;
+root ERR_FULL    = -5;
+root ERR_NOTFOUND = -6;
+root ERR_DENIED  = -7;
+
+// Thread states
+root THREAD_FREE      = 0;
+root THREAD_READY     = 1;
+root THREAD_RUNNING   = 2;
+root THREAD_BLOCKED   = 3;
+root THREAD_SLEEPING  = 4;
+root THREAD_DEAD      = 5;
+
+// Priority (0 = highest)
+root PRIO_MAX         = 0;
+root PRIO_HIGH        = 8;
+root PRIO_NORMAL      = 16;
+root PRIO_LOW         = 24;
+root PRIO_IDLE        = 31;
+root PRIO_LEVELS      = 32;
+
+// Capability types
+root CAP_INVALID      = 0;
+root CAP_THREAD       = 1;
+root CAP_ENDPOINT     = 2;   // for IPC
+root CAP_MEMORY       = 3;
+root CAP_IRQ          = 4;
+root CAP_MUTEX        = 5;
+root CAP_NOTIFY       = 6;
+
+// Rights bits (can be combined)
+root RIGHT_READ       = 1;
+root RIGHT_WRITE      = 2;
+root RIGHT_GRANT      = 4;   // can give this cap to others
+root RIGHT_EXECUTE    = 8;
+root RIGHT_ALL        = 15;
