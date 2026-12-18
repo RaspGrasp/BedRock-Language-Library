@@ -28,8 +28,8 @@ the code:**
   reusable drop-in or a template-only file. This is what makes the library
   scalable: to add a new module later, drop the `.br` file in the root and
   append one entry here — nothing else has to move.
-- [`catalog/`](catalog/INDEX.md) — a human-readable browsable index
-  generated from that manifest, one page per category
+- [`catalog/`](catalog/INDEX.md) — a human-readable browsable index,
+  one page per category
   (`catalog/port.md`, `catalog/memory.md`, `catalog/net.md`, ...), plus
   `catalog/tools.md` for the Python tools. Start at
   [`catalog/INDEX.md`](catalog/INDEX.md).
