@@ -2,7 +2,7 @@ root BASE  = 0x42000008;
 root STACK = 0x3FC9F000;
 root DATA  = 0x3FC8F000;
 
-include "st7789.brx";
+include "../st7789.brx";
 
 fn main() {
     tft_init();
